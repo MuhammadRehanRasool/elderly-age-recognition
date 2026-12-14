@@ -21,3 +21,7 @@ _test*
 # Secrets
 .env
 kaggle.json
+
+# Raw phone video (only the processed demo is committed)
+demo_video/*.MOV
+demo_video/*.mov

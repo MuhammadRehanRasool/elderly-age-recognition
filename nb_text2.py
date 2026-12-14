@@ -94,7 +94,7 @@ md(r"""
 | ResNet-50 (elderly-aware) | ImageNet | 20 (1 frozen) | $10^{-4}$ / $10^{-3}$ | 0.05 | DLDL-v2 | square-root |
 | ConvNeXt-Tiny (elderly-aware) | ImageNet-22k → 1k | 20 (1 frozen) | $10^{-4}$ / $10^{-3}$ | 0.05 | DLDL-v2 | square-root |
 
-The scratch CNN has five blocks of two 3×3 convolutions with batch normalisation and ReLU, each followed by 2×2 max-pooling (32, 64, 128, 256, 512 channels), then global average pooling, dropout 0.3 and a 101-way linear layer (4.7 M parameters).
+The scratch CNN has five blocks of two 3×3 convolutions with batch normalisation and ReLU, each followed by 2×2 max-pooling (32, 64, 128, 256, 512 channels), then global average pooling, dropout 0.3 and a 101-way linear layer (4.8 M parameters; 224×224 input → 7×7×512 feature map).
 """)
 
 # =====================================================================================  VIII
@@ -479,7 +479,7 @@ R.update(fps1=speed.loc[("RetinaFace-resnet50", 1), "FPS"], fps3=speed.loc[("Ret
 ''')
 md(r"""*Table IX. Time per stage and frames per second of the complete pipeline (CNN with flip-TTA). "found" = faces detected in the frame.*
 
-**Video demo.** `app.py` runs the pipeline live on the webcam (Section VII-B). The cell below runs the same pipeline on a 90-frame video in which a group photo of unseen faces is panned, zoomed and darkened, to show tracking, smoothing and stable elderly labels under changing light. Frames of a webcam recording are added if `outputs/webcam_demo.mp4` exists (recorded with `python app.py --save outputs/webcam_demo.mp4`).
+**Video demo.** `app.py` runs the pipeline live on the webcam (Section VII-B). The cell below runs the same pipeline on a 90-frame video in which a group photo of unseen faces is panned, zoomed and darkened, to show tracking, smoothing and stable elderly labels under changing light. It then shows four frames of a real phone recording (four people walking outdoors in strong sunlight, 10.5 s, 720p, 30 fps) that was passed through the same pipeline with the final model; the annotated clip is `outputs/webcam_demo.webm`.
 """)
 code(r'''
 import imageio.v2 as imageio
@@ -515,7 +515,7 @@ if cam.exists():
 R["webcam"] = cam.exists()
 print("webcam recording found:", cam.exists())
 ''')
-md(r"""*Fig. 14. Frames 1, 31, 46 and 90 of the video demo (pan, zoom and a drop in brightness to 55 %). Each face keeps its track and its label while the light changes. The animated version is saved as `outputs/demo_synthetic.gif`.*""")
+md(r"""*Fig. 14. Frames 1, 31, 46 and 90 of the video demo (pan, zoom and a drop in brightness to 55 %). Each face keeps its track and its label while the light changes. The animated version is saved as `outputs/demo_synthetic.gif`. The last row shows four evenly spaced frames of the real phone recording: the faces are found and tracked, almost all labels are Young Adult (the distant, small face is sometimes called Middle-Aged, as Table VII predicts for small faces), and no elderly alarm is raised in any of the 315 frames.*""")
 code(r'''
 def _py(v):
     return v.item() if hasattr(v, "item") else v

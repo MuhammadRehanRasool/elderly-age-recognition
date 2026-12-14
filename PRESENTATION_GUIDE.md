@@ -1,7 +1,81 @@
 # Presentation + Viva Guide — "Not Missing the Elderly"
 *(Sirf tumhare liye hai, submission ka hissa nahi. Submission sirf notebook + uska HTML + PDF hai.)*
 
-> **Kaise padhna hai:** pehle Part 1 (5 min ki kahani) yaad karo. Phir Part 2 (har cheez ko bachon wali misaal se samjho). Phir Part 4 ke sawal khud se poocho aur jawab bina dekhe do. Numbers Part 3 me hain; sirf **bold** wale yaad rakhna kaafi hai.
+> **Waqt kam hai? Sirf PART 0 padho (2 min).** Baqi sab tafseel hai, zaroorat ho to dekhna.
+
+---
+
+## PART 0 — Sirf ye padh lo (2 minute)
+
+**System ek line me:** camera → chehra dhoondo → seedha karo → CNN umar batata hai → 60+ ho to laal box.
+
+**Flow (5 steps):**
+1. **RetinaFace** chehra + 5 points (aankhen, naak, munh) dhoondta hai.
+2. 5 points se chehra **seedha** karte hain, bilkul training photos jaisa.
+3. **CNN** har umar 0–100 ki probability deta hai (101 numbers).
+4. **Umar** = in ka average. **P(Buzurg)** = 60–100 wali probabilities ka jor. Agar P(Buzurg) ≥ **τ** → buzurg.
+5. Video me har chehra **track** hota hai aur prediction **smooth** hoti hai (EMA = simple RNN). Label flicker nahi karta.
+
+**3 models:** apna CNN (zero se) · ResNet-50 (pretrained) · ConvNeXt-Tiny (pretrained, sab se achha: MAE 4.36, buzurg recall 86 %).
+
+**Sab se important finding:** model buzurgon ko **jawan** batata hai (70+ ko ~7 saal kam). Hal: τ ko 0.5 se neeche rakha (validation par chuna) → zyada buzurg pakde gaye.
+
+**RNN kahan hai?** (1) theory, (2) EMA live app me, (3) trained **GRU** jo 16 kharab frames dekh kar faisla karta hai.
+
+### Har metric ka aasaan matlab (sir poochein "is ka matlab kya hai?")
+| Metric | Aasaan matlab | Sir ko ek line |
+|---|---|---|
+| **MAE** | Average kitne saal ka farq. MAE 4.5 = "aam taur par 4–5 saal upar ya neeche" | "Predicted aur asal umar ka average absolute farq, saalon me." |
+| **MAE 60+** | Sirf buzurgon ka MAE | "Buzurgon par model kitna sahi hai, alag se." |
+| **Bias** | Farq ka *nishaan* bhi dekho. Minus = model jawan bata raha hai | "Mean signed error; negative ka matlab under-estimation." |
+| **Accuracy** | 100 chehron me se kitno ka group sahi | "Correct groups ÷ total. Imbalance me dhoka deti hai." |
+| **Precision** (Elderly) | Jinhe "buzurg" kaha, unme se kitne sach me buzurg the | "TP ÷ (TP + FP): galat alarm kitne kam hain." |
+| **Recall** (Elderly) | Asli buzurgon me se kitne pakde gaye | "TP ÷ (TP + FN): kitne buzurg miss nahi hue." **Hamare liye sab se important.** |
+| **F1** | Precision aur Recall ka balance; dono me se ek bhi gira to F1 gira | "Harmonic mean of P and R." |
+| **Macro F1** | Charon groups ka F1 nikal kar seedha average | "Har group barabar gina jaata hai, chhota group bhi." |
+| **Confusion matrix** | Table: asli group (row) vs predicted group (column) | "Kaun kis se confuse hota hai: Middle-Aged ↔ Elderly sab se zyada." |
+| **Confidence** | Chune gaye group ki probability (jaise "Young Adult 85 %") | "Softmax probability ka jor us group ki ages par." |
+| **τ (threshold)** | P(Buzurg) kitni ho to "buzurg" kahein. Chhota τ = zyada buzurg pakde, zyada galat alarm | "Validation par F1 maximize karke chuna, test par nahi." |
+| **FPS** | Ek second me kitni frames process hoti hain. 15+ = smooth video | "Frames per second; real-time ka paimana." |
+| **Validation vs Test** | Validation = practice paper (settings chunne ke liye). Test = final exam (sirf ek baar) | "Test set kabhi tuning me use nahi hua." |
+
+TP = sahi pakda (buzurg ko buzurg kaha) · FP = galat alarm (jawan ko buzurg kaha) · FN = miss (buzurg ko jawan kaha).
+
+### Demo video (repo me `outputs/webcam_demo.webm`)
+- **Kya hai:** apni phone video (4 dost, 10.5 sec), 720p, final model laga hua.
+- **Kya dikhta hai:** charon ke chehre detect hote hain, sab "Young Adult" (umar ~23–37), aur **koi galat ELDERLY alarm nahi**.
+- **Kamzori:** door wala white-shirt banda chhoti face ki wajah se kabhi kabhi "Middle-Aged" dikhta hai. Ye wahi baat hai jo robustness table me hai: chhota chehra = zyada error.
+- **Agar sir poochein "buzurg to video me hai hi nahi?"** "Sir, buzurg wala hissa notebook ke group photo aur synthetic video demo me hai (laal boxes). Ye video dikhati hai ke real camera par multi-face aur false alarm ke baghair kaam karta hai."
+
+### Custom CNN — "kaise banaya?" (sir zaroor poochenge)
+**Idea:** 5 dabbe (blocks) ek ke baad ek. Har dabba tasveer ko **aadha chhota** karta hai aur **channels double** karta hai.
+
+**Ek block** = `Conv 3×3 → BatchNorm → ReLU → Conv 3×3 → BatchNorm → ReLU → MaxPool 2×2`
+
+| Block | Channels | Tasveer ka size |
+|---|---|---|
+| input | 3 (RGB) | 224 × 224 |
+| 1 | 32 | 112 × 112 |
+| 2 | 64 | 56 × 56 |
+| 3 | 128 | 28 × 28 |
+| 4 | 256 | 14 × 14 |
+| 5 | 512 | 7 × 7 |
+
+Phir: **Global Average Pooling** (har channel ka average → 512 numbers) → **Dropout 0.3** → **Linear 512 → 101** (har umar ka score) → softmax.
+**Total parameters: 4.8 million** (ResNet-50 me 23.7 M hain).
+
+**Har cheez kyun?** (agar sir poochein)
+- **3×3 conv do baar:** do 3×3 mil kar 5×5 jitna area dekhte hain, lekin kam parameters aur ek extra ReLU ke saath (VGG wala idea).
+- **BatchNorm:** training stable aur tez.
+- **ReLU:** non-linearity; is ke baghair poora network ek seedhi line ban jaata.
+- **MaxPool:** size aadha, choti khiskan se farq nahi; aage wali layers bada area dekhti hain.
+- **Channels double:** size kam hota hai to zyada features rakhne ki jagah milti hai (pehle lakeerein, aakhir me jhurriyan/safed baal).
+- **Global Average Pooling:** Flatten ki jagah, taake parameters kam hon aur overfitting kam ho.
+- **Dropout 0.3:** training me 30 % neurons random band, taake model ratta na lagaye.
+- **101 outputs:** har umar 0–100 ka ek, taake umar (MAE) aur group (confidence) dono nikal sakein.
+- **Training:** zero se (random weights), LR 10⁻³, 15 epochs, wahi loss (Gaussian soft labels + L1).
+
+**Ek line:** "Sir, ye VGG-style chhota CNN hai: 5 conv blocks, har block me size aadha aur channels double, phir global average pooling aur 101-way output. Isse dikhaya ke pretrained network kitna behtar hai."
 
 ---
 
@@ -121,23 +195,33 @@ Training ki saari tasveerein "passport photo" jaisi hain: aankhen hamesha ek hi 
 
 ---
 
-## PART 3 — Numbers (yaad rakhne wale bold hain)
-*(Abhi ke numbers VALIDATION ke hain, jab training chal rahi thi. Final TEST numbers notebook run hone ke baad yahan update honge.)*
+## PART 3 — FINAL numbers (TEST set) — bold wale yaad karo
+
+| Model | MAE (saal) | MAE 60+ | Accuracy | Elderly Recall | Elderly F1 |
+|---|---|---|---|---|---|
+| Custom CNN (zero se, 4.8 M params) | 6.05 | 9.24 | 80.1 % | 75.4 % | 0.738 |
+| ResNet-50 (pretrained) | 5.20 | 8.19 | 81.2 % | 77.7 % | 0.746 |
+| **ConvNeXt-Tiny (MAIN)** | **4.36** | **6.61** | **84.3 %** | **86.4 %** | **0.779** |
+
+**τ ka asar (main model):** arg-max (normal) → τ = **0.25**: Elderly recall **75.9 % → 86.4 %**, precision 79.1 % → 70.9 %, F1 0.775 → 0.779.
+Matlab: 403 test buzurgon me se sirf **55 miss**; qeemat = thode zyada galat alarm (143 / 3153).
 
 | Cheez | Number |
 |---|---|
-| Dataset | **23,705** images; train 16,593 / val 3,556 / test 3,556 |
-| Groups | Child 4,233 · Young Adult 12,240 · Middle-Aged 4,544 · **Elderly 2,688 (11.3 %)** |
-| Ethnicity | White 42.5 %, Black 19.1 %, Indian 16.8 %, Asian 14.5 %, Other 7.1 % |
-| Template measurement | **400/400** chehre detect hue; landmarks sirf **2–5 px** idhar udhar |
-| ResNet-50 | best **val MAE 5.42**, val group accuracy ~81 % (20 epochs, ~55 s/epoch) |
-| ConvNeXt-Tiny | val MAE **~4.5** (epoch 5 par 4.48), accuracy ~85 % — sab se behtar, isi liye main model |
-| Custom CNN | 15 epochs (training baqi hai) |
-| Literature (Paplhám & Franc, CVPR 2024) | ResNet-50 + cross-entropy 4.75, DLDL-v2 4.60, FaRL (transformer) 3.87 |
-| Speed fix | epoch **6.5 min → 45 s** (channels_last hataya + GPU augmentation) |
+| Bias (buzurgon ko jawan batana) | 60–69: **−3.3** · 70–79: **−4.9** · 80+: **−5.0** saal |
+| Confusion | 12 % buzurg → "Middle-Aged"; 20 % Middle-Aged → "Elderly"; bachche → buzurg sirf 0.2 % |
+| Galtiyan kahan | 82 % miss buzurg 60–65 ke hain; 83 % galat alarm 50–59 ke hain (boundary par) |
+| Calibration | bias −4.1 → −3.7 (thoda sa). Asli hal **τ** hai, calibration nahi |
+| Robustness | roshni: max +0.2 saal · 24-px chehra: MAE **7.37** (sab se bada masla) · neeche ka chehra dhaka: +1.4 |
+| Temporal (16 kharab frames) | single **6.02** → mean 5.65 → EMA 5.76 → **GRU 5.01** |
+| Speed (RTX 3060) | **24 FPS** (1 chehra), **22 FPS** (6 chehre); MobileNet detector 26 / 24 |
+| Real phone video | 4 log, 315 frames, **koi galat ELDERLY alarm nahi** |
+| Dataset | **23,705** images; Elderly **2,688 (11.3 %)**; split 70/15/15 |
+| Literature (Paplhám & Franc, CVPR 2024) | 3.87–4.78 → hamara **4.36 range ke andar** |
+| Speed fix | epoch **6.5 min → 45 s** |
 
-**Agar sir poochein "aapka ResNet-50 paper se kharab kyun hai (5.4 vs 4.75)?"**
-"Sir, paper ka protocol alag hai: unka face crop, split aur training lambi hai, aur woh test me ages 0–116 alag tareeqe se lete hain. Mera ConvNeXt-Tiny ~4.5 par hai jo paper ki range me hai. Main sirf direction dikhana chahta tha, exact comparison nahi."
+**Agar sir poochein "custom CNN itna bura kyun nahi?"** "Sir, Gaussian soft labels, sqrt sampling aur GPU augmentation ne scratch model ko bhi achha banaya, lekin pretrained ConvNeXt phir bhi 1.7 saal behtar hai."
+**Agar sir poochein "ResNet-50 paper se kharab kyun (5.20 vs 4.75)?"** "Sir, paper ka crop, split aur training lamba hai. Mera main model ConvNeXt 4.36 par hai, jo paper ki range me hai."
 
 ---
 
