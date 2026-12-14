@@ -16,7 +16,7 @@ md(r"""
 
 # Not Missing the Elderly: Real-Time Facial Age Estimation and Elderly Recognition with Deep CNNs
 
-**[Student Name]** — Enrollment No. **[XX-XXXXXX-XXX]**
+**Muhammad Rehan** — Enrollment No. **02-205252-012**
 MS Artificial Intelligence, Department of Computer Science, Bahria University Karachi Campus
 DSC-707 Deep Learning — Assignment 04 · Instructor: Dr. Muhammad Tariq Siddique · 15 December 2026
 
