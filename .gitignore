@@ -1,0 +1,23 @@
+# Python / Jupyter
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Dataset, image cache and external photos (large / personal)
+data/
+
+# Trained weights and large prediction arrays
+models/
+outputs/*.npz
+outputs/*.mp4
+
+# Logs and scratch files
+outputs/*.log
+_exec.ipynb
+_backup/
+_test*
+
+# Secrets
+.env
+kaggle.json
