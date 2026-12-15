@@ -18,6 +18,12 @@ _exec.ipynb
 _backup/
 _test*
 
+# Local notes, submission bundles, raw footage
+notes/
+submission/
+submission.zip
+*.docx
+
 # Secrets
 .env
 kaggle.json
